@@ -7,6 +7,8 @@ import {T} from './i18n'
 
 const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL||'https://missing.supabase.co',process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||'missing')
 const RATE=4000
+const ICON=['🍜','🛵','🛍️','💡','🎬','💊','📚','🛒','✈️','✨']
+const TINT=['#f97316','#0ea5e9','#ec4899','#eab308','#8b5cf6','#ef4444','#6366f1','#22c55e','#14b8a6','#64748b']
 const local=(d=new Date())=>new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)
 
 export default function App(){
@@ -30,7 +32,7 @@ export default function App(){
    const up=(e.nativeEvent as any).submitter?.value==='up'
    const {data,error}=up?await db.auth.signUp(c):await db.auth.signInWithPassword(c)
    setMsg(error?error.message:up&&!data.session?T.en.check:'')}}>
-  <h1 className="text-2xl font-bold">Daily Expenses</h1>
+  <div className="hero text-center"><p className="text-5xl">💸</p><h1 className="text-2xl font-bold">Daily Expenses</h1><p>$ USD &amp; ៛ KHR</p></div>
   <input className="field" name="email" type="email" placeholder="Email" required/>
   <input className="field" name="password" type="password" placeholder="Password" minLength={8} required/>
   <button className="btn w-full" value="in">Sign in</button>
@@ -65,28 +67,35 @@ export default function App(){
   const text='\ufeff'+[['Date','Title','Category','Method','Amount','Currency','USD','KHR','Notes'],...rows.map(r=>[local(new Date(r.spent_at)),r.title,t.cats[r.category],r.method,r.amount,r.currency,conv(r,'USD'),conv(r,'KHR'),r.notes])].map(l=>l.map(esc).join(',')).join('\n')
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='expenses.csv';a.click()}
 
- const item=r=><li key={r.id} className="card">
-  <details><summary className="flex justify-between gap-2"><span>{r.title}<small className="block opacity-60">{day(r)}, {t.cats[r.category]}</small></span><b className="whitespace-nowrap">{fmt(+r.amount,r.currency)}</b></summary>
-  <p className="text-sm">{local(new Date(r.spent_at)).replace('T',' ')}, {t.methods[['Cash','ABA','ACLEDA','Wing','Other'].indexOf(r.method)]}<br/>{r.notes}</p>
-  <button className="p-3 text-teal-600" onClick={()=>{setEdit(r);setTab('add')}}>{t.edit}</button><button className="p-3 text-red-500" onClick={()=>remove(r)}>{t.del}</button></details></li>
+ const badge=i=><span className="grid size-11 shrink-0 place-items-center rounded-2xl text-xl" style={{background:TINT[i]+'26'}}>{ICON[i]}</span>
+ const item=r=><li key={r.id} className="card !p-3">
+  <details><summary className="flex list-none items-center gap-3">{badge(r.category)}<span className="min-w-0 flex-1 truncate">{r.title}<small className="block opacity-60">{day(r)}, {t.cats[r.category]}</small></span><b className="whitespace-nowrap">{fmt(+r.amount,r.currency)}</b></summary>
+  <p className="pt-2 text-sm">{local(new Date(r.spent_at)).replace('T',' ')}, {t.methods[['Cash','ABA','ACLEDA','Wing','Other'].indexOf(r.method)]}<br/>{r.notes}</p>
+  <button className="p-3 text-violet-500" onClick={()=>{setEdit(r);setTab('add')}}>{t.edit}</button><button className="p-3 text-red-500" onClick={()=>remove(r)}>{t.del}</button></details></li>
 
  const found=rows.filter(r=>(r.title+' '+r.notes).toLowerCase().includes(q.toLowerCase())&&(cat===''||r.category===+cat)&&(!cur||r.currency===cur)&&(!date||day(r)===date))
  if(asc)found.reverse()
 
  return <main className="mx-auto max-w-2xl space-y-3 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+6rem)]">
-  <p role="status" className="text-center text-teal-600" onClick={()=>setMsg('')}>{busy?t.loading:msg}</p>
+  <p role="status" className="text-center text-violet-500" onClick={()=>setMsg('')}>{busy?t.loading:msg}</p>
   {tab==='home'&&<>
+   <section className="hero">
+    <p className="opacity-80">{t.month}</p>
+    <p className="text-4xl font-bold break-words">{fmt(sum(month))}</p>
+    <p className="opacity-80">{fmt(sum(month,show==='USD'?'KHR':'USD'),show==='USD'?'KHR':'USD')}</p>
+    {budget>0&&<div className="mt-4"><div className="h-3 overflow-hidden rounded-full bg-white/25"><div className={'h-full rounded-full '+(used>1?'bg-red-400':'bg-amber-300')} style={{width:Math.min(used,1)*100+'%'}}/></div>
+     <p className="mt-1 flex justify-between gap-2 text-sm"><span>{t.left}</span><b>{fmt((budget-sum(month,'USD'))*(show==='USD'?1:RATE))}</b></p></div>}
+   </section>
+   {used>=.8&&<p role="alert" className="rounded-2xl bg-amber-200 p-3 text-slate-900">⚠️ {used>1?t.over:t.warn}</p>}
    <div className="grid grid-cols-2 gap-3">
-    {[[t.today,rows.filter(r=>day(r)===today)],[t.week,rows.filter(r=>day(r)>=monday&&day(r)<=today)],[t.month,month],[t.total,rows]].map(([l,list]:any)=><div className="card" key={l}>{l}{both(list)}</div>)}
-    <div className="card">{t.count}<b className="block text-xl">{rows.length}</b></div>
-    <div className="card">{t.left}<b className="block text-xl">{budget?fmt((budget-sum(month,'USD'))*(show==='USD'?1:RATE)):'—'}</b></div>
+    {[['☀️',t.today,rows.filter(r=>day(r)===today)],['📅',t.week,rows.filter(r=>day(r)>=monday&&day(r)<=today)],['💰',t.total,rows]].map(([icon,l,list]:any)=><div className="card" key={l}>{icon} {l}{both(list)}</div>)}
+    <div className="card">🧾 {t.count}<b className="block text-3xl">{rows.length}</b></div>
    </div>
-   {used>=.8&&<p role="alert" className="card !bg-amber-200 text-slate-900">{used>1?t.over:t.warn}</p>}
-   <button className="btn w-full" onClick={()=>{setEdit(null);setTab('add')}}>+ {t.add}</button>
-   <div className="card"><select className="field" value={range} onChange={e=>setRange(e.target.value)}><option value="days">{t.days}</option><option value="months">{t.months}</option></select>
-    <div className="h-44"><ResponsiveContainer><BarChart data={chart}><XAxis dataKey="name" fontSize={11}/><Tooltip formatter={(v:any)=>fmt(v)}/><Bar dataKey="value" name={t.amount} fill="#0d9488" radius={4}/></BarChart></ResponsiveContainer></div></div>
-   <div className="card"><h2 className="font-bold">{t.bycat} ({t.month})</h2>{t.cats.map((c,i)=>{const v=sum(month.filter(r=>r.category===i));return v>0&&<div key={c}><div className="flex justify-between"><span>{c}</span><span>{fmt(v)}</span></div><progress className="w-full accent-teal-600" max={sum(month)} value={v}/></div>})}</div>
-   <h2 className="font-bold">{t.recent}</h2><ul className="space-y-2">{rows.slice(0,5).map(item)}</ul>
+   <div className="card">
+    <div className="mb-2 flex gap-1 rounded-2xl bg-violet-500/10 p-1">{['days','months'].map(k=><button key={k} aria-pressed={range===k} onClick={()=>setRange(k)} className={'flex-1 rounded-xl py-1 text-sm '+(range===k?'bg-violet-600 text-white':'')}>{t[k]}</button>)}</div>
+    <div className="h-44"><ResponsiveContainer><BarChart data={chart}><XAxis dataKey="name" fontSize={11} axisLine={false} tickLine={false}/><Tooltip formatter={(v:any)=>fmt(v)} cursor={false} contentStyle={{color:'#17163a',borderRadius:12}}/><Bar dataKey="value" name={t.amount} fill="#8b5cf6" radius={8}/></BarChart></ResponsiveContainer></div></div>
+   <div className="card space-y-3"><h2 className="font-bold">{t.bycat} ({t.month})</h2>{!month.length&&<p className="opacity-60">{t.empty}</p>}{t.cats.map((c,i)=>{const v=sum(month.filter(r=>r.category===i));return v>0&&<div key={c} className="flex items-center gap-3">{badge(i)}<div className="flex-1"><div className="flex justify-between gap-2"><span>{c}</span><b>{fmt(v)}</b></div><div className="h-2 rounded-full" style={{width:v/sum(month)*100+'%',background:TINT[i]}}/></div></div>})}</div>
+   <h2 className="font-bold">{t.recent}</h2><ul className="space-y-2">{rows.length?rows.slice(0,5).map(item):<li className="card">{t.empty}</li>}</ul>
   </>}
   {tab==='add'&&<form key={edit?.id||'new'} onSubmit={save} className="space-y-3">
    <input className="field" name="title" placeholder={t.title} maxLength={100} required defaultValue={edit?.title}/>
@@ -114,7 +123,8 @@ export default function App(){
    <label className="card flex justify-between">{t.dark}<input type="checkbox" checked={!!p.dark} onChange={e=>pref({dark:e.target.checked})}/></label>
    <button className="btn w-full" onClick={csv}>{t.csv}</button>
    <button className="w-full p-3 text-red-500" onClick={()=>db.auth.signOut()}>{t.out}</button></div>}
-  <nav className="fixed inset-x-0 bottom-0 flex border-t border-slate-300 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-700 dark:bg-slate-800">
-   {[['home',Home],['add',PlusCircle],['history',List],['settings',Settings]].map(([k,I]:any)=><button key={k} aria-current={tab===k} className={'flex flex-1 flex-col items-center py-2 text-xs '+(tab===k?'text-teal-600':'')} onClick={()=>{setEdit(null);setMsg('');setTab(k)}}><I/>{t[k]}</button>)}</nav>
+  <nav className="fixed inset-x-0 bottom-0 flex items-end bg-white/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_#0000001a] backdrop-blur dark:bg-[#1b1a38]/90">
+   {[['home',Home],['history',List],['add',PlusCircle],['settings',Settings]].map(([k,I]:any)=><button key={k} aria-current={tab===k} className={'flex flex-1 flex-col items-center py-2 text-xs '+(tab===k?'font-bold text-violet-500':'opacity-70')} onClick={()=>{setEdit(null);setMsg('');setTab(k)}}>{k==='add'?<span className="-mt-7 grid size-14 place-items-center rounded-full bg-linear-to-br from-violet-600 to-fuchsia-500 text-white shadow-lg"><I size={30}/></span>:<I/>}{t[k]}</button>)}
+  </nav>
  </main>
 }
