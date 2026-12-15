@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+body{font-family:'Kantumruy Pro',system-ui,sans-serif;line-height:1.7;background:#f2f4fb;color:#17163a}
+.dark body{background:#0f0e24;color:#eeedff}
+.dark{color-scheme:dark}
+.card{@apply rounded-3xl bg-white p-4 shadow-lg shadow-indigo-900/5 dark:bg-[#1b1a38] dark:shadow-none}
+.field{@apply w-full min-w-0 rounded-2xl border-2 border-transparent bg-white p-3 text-base shadow-sm outline-none focus:border-violet-500 dark:bg-[#1b1a38]}
+.btn{@apply rounded-2xl bg-linear-to-r from-violet-600 to-fuchsia-500 p-3 font-bold text-white shadow-lg shadow-violet-500/30 transition active:scale-95 disabled:opacity-50}
+.hero{@apply rounded-[2rem] bg-linear-to-br from-indigo-700 via-violet-600 to-fuchsia-500 p-6 text-white shadow-xl shadow-violet-500/30}
