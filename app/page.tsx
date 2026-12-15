@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {createClient} from '@supabase/supabase-js'
 import {Home,PlusCircle,List,Settings} from 'lucide-react'
 import {BarChart,Bar,XAxis,Tooltip,ResponsiveContainer} from 'recharts'
@@ -25,6 +25,9 @@ export default function App(){
  useEffect(()=>{if(user?.id)load();else setRows([])},[user?.id])
  useEffect(()=>{document.documentElement.classList.toggle('dark',!!p.dark);document.documentElement.lang=lang},[p.dark,lang])
  const pref=async(o)=>{const {error}=await db.auth.updateUser({data:o});if(error)setMsg(error.message)}
+
+ const scroller=useRef<HTMLDivElement>(null)
+ useEffect(()=>{const el=scroller.current;if(el)el.scrollLeft=el.scrollWidth},[range,rows,tab])
 
  if(user===undefined)return <p className="p-8 text-center">Loading…</p>
  if(!user)return <form className="mx-auto max-w-sm space-y-3 p-6 pt-20" onSubmit={async e=>{e.preventDefault()
@@ -63,11 +66,18 @@ export default function App(){
  const monday=local(new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7)).slice(0,10)
  const month=rows.filter(r=>day(r).startsWith(today.slice(0,7)))
  const budget=+p.budget||0,used=budget?sum(month,'USD')/budget:0
- const chart=Array.from({length:range==='days'?7:6},(_,i)=>{
-  const back=(range==='days'?6:5)-i
-  const d=range==='days'?new Date(now.getFullYear(),now.getMonth(),now.getDate()-back):new Date(now.getFullYear(),now.getMonth()-back,1)
-  const key=local(d).slice(0,range==='days'?10:7)
-  return {name:key.slice(5),value:+sum(rows.filter(r=>day(r).startsWith(key))).toFixed(2)}})
+ const first=rows.reduce((m,r)=>day(r)<m?day(r):m,today)
+ const [fy,fm,fd]=first.split('-').map(Number),[my,mm,md]=monday.split('-').map(Number)
+ const weekCount=Math.max(8,Math.ceil((Date.UTC(my,mm-1,md)-Date.UTC(fy,fm-1,fd))/6048e5)+1)
+ const monthCount=Math.max(6,(now.getFullYear()-fy)*12+now.getMonth()+1-fm+1)
+ const n=range==='days'?7:range==='weeks'?weekCount:monthCount
+ const chart=Array.from({length:n},(_,i)=>{
+  const back=n-1-i
+  const d=range==='months'?new Date(now.getFullYear(),now.getMonth()-back,1):range==='weeks'?new Date(my,mm-1,md-back*7):new Date(now.getFullYear(),now.getMonth(),now.getDate()-back)
+  const from=local(d).slice(0,10),to=range==='weeks'?local(new Date(d.getFullYear(),d.getMonth(),d.getDate()+6)).slice(0,10):from
+  const list=rows.filter(r=>range==='months'?day(r).startsWith(from.slice(0,7)):day(r)>=from&&day(r)<=to)
+  const name=range==='months'?from.slice(0,7):from.slice(5)
+  return {name,label:range==='weeks'?from.slice(5)+' – '+to.slice(5):name,value:+sum(list).toFixed(2),count:list.length}})
 
  async function save(e){e.preventDefault();const form=e.currentTarget,f=Object.fromEntries(new FormData(form)) as any
   const row={title:f.title.trim(),amount:+f.amount,currency:f.currency,category:+f.category,method:f.method,notes:f.notes.trim(),spent_at:new Date(f.at).toISOString()}
@@ -109,8 +119,9 @@ export default function App(){
     <div className="card">🧾 {t.count}<b className="block text-3xl">{rows.length}</b></div>
    </div>
    <div className="card">
-    <div className="mb-2 flex gap-1 rounded-2xl bg-violet-500/10 p-1">{['days','months'].map(k=><button key={k} aria-pressed={range===k} onClick={()=>setRange(k)} className={'flex-1 rounded-xl py-1 text-sm '+(range===k?'bg-violet-600 text-white':'')}>{t[k]}</button>)}</div>
-    <div className="h-44"><ResponsiveContainer><BarChart data={chart}><XAxis dataKey="name" fontSize={11} axisLine={false} tickLine={false}/><Tooltip formatter={(v:any)=>fmt(v)} cursor={false} contentStyle={{color:'#17163a',borderRadius:12}}/><Bar dataKey="value" name={t.amount} fill="#8b5cf6" radius={8}/></BarChart></ResponsiveContainer></div></div>
+    <div className="mb-2 flex gap-1 rounded-2xl bg-violet-500/10 p-1">{['days','weeks','months'].map(k=><button key={k} aria-pressed={range===k} onClick={()=>setRange(k)} className={'flex-1 rounded-xl py-1 text-sm '+(range===k?'bg-violet-600 text-white':'')}>{k==='weeks'?(lang==='km'?'សប្តាហ៍':'Weeks'):k==='months'?(lang==='km'?'ខែ':'Months'):t[k]}</button>)}</div>
+    <div ref={scroller} className="overflow-x-auto"><div className="h-44" style={{minWidth:chart.length*48}}><ResponsiveContainer><BarChart data={chart}><XAxis dataKey="name" fontSize={11} axisLine={false} tickLine={false}/><Tooltip formatter={(v:any)=>fmt(v)} cursor={false} contentStyle={{color:'#17163a',borderRadius:12}}/><Bar dataKey="value" name={t.amount} fill="#8b5cf6" radius={8}/></BarChart></ResponsiveContainer></div></div>
+    <ul className="mt-2 max-h-56 overflow-y-auto text-sm">{chart.slice().reverse().map(c=><li key={c.label} className="flex justify-between gap-2 border-t border-slate-500/15 py-2"><span>{c.label}<span className="opacity-50"> ({c.count})</span></span><b>{fmt(c.value)}</b></li>)}</ul></div>
    <div className="card space-y-3"><h2 className="font-bold">{t.bycat} ({t.month})</h2>
     {!cats.some(c=>c.b>0&&!c.off)&&!month.length&&<p className="opacity-60">{t.empty}</p>}
     {cats.map(c=>{const list=month.filter(r=>r.category===c.id),usd=sum(list,'USD'),b=c.off?0:+c.b||0
