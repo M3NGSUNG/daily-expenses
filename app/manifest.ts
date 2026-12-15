@@ -1,0 +1,1 @@
+export default function m(){return {name:'Daily Expenses',short_name:'Expenses',start_url:'/',display:'standalone' as const,background_color:'#f1f5f9',theme_color:'#0f766e',icons:[{src:'/icon-512.png',sizes:'512x512',type:'image/png'}]}}
