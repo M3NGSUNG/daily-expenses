@@ -79,6 +79,13 @@ export default function App(){
   const name=range==='months'?from.slice(0,7):from.slice(5)
   return {name,label:range==='weeks'?from.slice(5)+' – '+to.slice(5):name,value:+sum(list).toFixed(2),count:list.length}})
 
+ const titles=Array.from(new Set(rows.map(r=>r.title))).slice(0,60)
+ function fillTitle(form:any,title:string,preset:boolean){
+  const el=form.elements as any;el.title.value=title
+  const last=rows.find(r=>r.title.toLowerCase()===title.toLowerCase())
+  if(last){el.currency.value=last.currency;if(live.some(c=>c.id===last.category))el.category.value=last.category;if(!el.amount.value)el.amount.value=last.amount}
+  else if(preset&&live.some(c=>c.id===0))el.category.value=0
+  if(preset)el.amount.focus()}
  async function save(e){e.preventDefault();const form=e.currentTarget,f=Object.fromEntries(new FormData(form)) as any
   const row={title:f.title.trim(),amount:+f.amount,currency:f.currency,category:+f.category,method:f.method,notes:f.notes.trim(),spent_at:new Date(f.at).toISOString()}
   if(!row.title||!(row.amount>0))return setMsg(t.amount+' / '+t.title+' ?')
@@ -135,7 +142,9 @@ export default function App(){
    <h2 className="font-bold">{t.recent}</h2><ul className="space-y-2">{rows.length?rows.slice(0,5).map(item):<li className="card">{t.empty}</li>}</ul>
   </>}
   {tab==='add'&&<form key={edit?.id||'new'} onSubmit={save} className="space-y-3">
-   <input className="field" name="title" placeholder={t.title} maxLength={100} required defaultValue={edit?.title}/>
+   <div className="flex flex-wrap gap-2">{(lang==='km'?['អាហារពេលព្រឹក','អាហារពេលថ្ងៃ','អាហារពេលល្ងាច','កាហ្វេ']:['Breakfast','Lunch','Dinner','Coffee']).map(x=><button type="button" key={x} className="rounded-full bg-violet-500/15 px-3 py-1 text-sm" onClick={e=>fillTitle(e.currentTarget.form,x,true)}>{x}</button>)}</div>
+   <input className="field" name="title" list="titles" autoComplete="off" placeholder={t.title} maxLength={100} required defaultValue={edit?.title} onInput={e=>!edit&&fillTitle(e.currentTarget.form,e.currentTarget.value,false)}/>
+   <datalist id="titles">{titles.map(x=><option key={x} value={x}/>)}</datalist>
    <div className="flex gap-2"><input className="field" name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" placeholder={t.amount} required defaultValue={edit?.amount}/>
     <select className="field !w-28" name="currency" defaultValue={edit?.currency||show}><option>USD</option><option>KHR</option></select></div>
    <select className="field" name="category" defaultValue={edit?.category??live[0]?.id}>{cats.filter(c=>!c.off||c.id===edit?.category).map(c=><option key={c.id} value={c.id}>{c.i} {name(c)}</option>)}</select>
