@@ -7,3 +7,17 @@ body{font-family:'Kantumruy Pro',system-ui,sans-serif;line-height:1.7;background
 .field{@apply w-full min-w-0 rounded-2xl border-2 border-transparent bg-white p-3 text-base shadow-sm outline-none focus:border-violet-500 dark:bg-[#1b1a38]}
 .btn{@apply rounded-2xl bg-linear-to-r from-violet-600 to-fuchsia-500 p-3 font-bold text-white shadow-lg shadow-violet-500/30 transition active:scale-95 disabled:opacity-50}
 .hero{@apply rounded-[2rem] bg-linear-to-br from-indigo-700 via-violet-600 to-fuchsia-500 p-6 text-white shadow-xl shadow-violet-500/30}
+/* Smooth motion when switching tabs */
+@media (prefers-reduced-motion: no-preference) {
+  main > :not(nav):not([role="status"]) {
+    animation: tab-in .35s cubic-bezier(.22,1,.36,1) backwards;
+  }
+  nav button, nav svg, nav span {
+    transition: transform .2s, color .2s, opacity .2s;
+  }
+  nav button:active { transform: scale(.9); }
+  nav button[aria-current="true"] svg { transform: translateY(-2px) scale(1.12); }
+}
+@keyframes tab-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
